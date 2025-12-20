@@ -2,40 +2,28 @@
 
 namespace App\Console\Commands;
 
+use App\Models\File;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 
 class CleanupExpiredFiles extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    
-    protected $signature = 'app:cleanup-expired-files';
+    protected $signature = 'files:cleanup';
+    protected $description = 'Delete expired or over-downloaded files';
 
-    
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Command description';
-
-    /**
-     * Execute the console command.
-     */
     public function handle()
     {
-        $expired = File::where('expires_at', '<=', now())
-    ->orWhere(function ($q) {
-        $q->whereNotNull('max_downloads')
-          ->whereColumn('download_count', '>=', 'max_downloads');
-    })->get();
+        $files = File::where('expires_at', '<=', now())
+            ->orWhere(function ($query) {
+                $query->whereNotNull('max_downloads')
+                      ->whereColumn('download_count', '>=', 'max_downloads');
+            })->get();
 
-foreach ($expired as $file) {
-    \Storage::delete($file->path);
-    $file->delete();
-}
+        foreach ($files as $file) {
+            Storage::delete($file->path);
+            $file->delete();
+        }
+
+        $this->info('Cleanup completed: ' . $files->count() . ' files removed.');
     }
 }

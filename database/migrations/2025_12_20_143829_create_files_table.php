@@ -14,14 +14,14 @@ return new class extends Migration
    
     Schema::create('files', function (Blueprint $table) {
     $table->id();
-    $table->string('uuid')->unique();        // уникальная ссылка
-    $table->string('filename');              // оригинальное имя
-    $table->string('path');                  // путь к файлу в storage/app/public
-    $table->unsignedInteger('max_downloads')->nullable(); // ограничение скачиваний
+    $table->string('uuid')->unique();       
+    $table->string('filename');             
+    $table->string('path');                 
+    $table->unsignedInteger('max_downloads')->nullable(); 
     $table->unsignedInteger('download_count')->default(0);
-    $table->timestamp('expires_at');         // срок жизни
-    $table->string('password')->nullable();  // хэш пароля (bcrypt)
-    $table->string('email')->nullable();     // email для уведомления
+    $table->timestamp('expires_at');
+    $table->string('password')->nullable();  
+    $table->string('email')->nullable();     
     $table->timestamps();
 });
     }
