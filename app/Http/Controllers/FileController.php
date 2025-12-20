@@ -30,8 +30,7 @@ class FileController extends Controller
         $fileModel = new File();
         $fileModel->uuid = Str::random(12);
         $fileModel->filename = $request->file('file')->getClientOriginalName();
-        $path = $request->file('file')->store('uploads', 'public');
-        $fileModel->path = $path;
+        $fileModel->path = $request->file('file')->store('uploads', 'local'); // приват
 
         switch ($request->expiration) {
             case '1h':
@@ -60,8 +59,10 @@ class FileController extends Controller
         $fileModel->save();
 
         if ($fileModel->email) {
-            Mail::raw("Your file link: " . url('/f/' . $fileModel->uuid), function ($message) use ($fileModel) {
-                $message->to($fileModel->email)->subject('Your file is ready');
+            Mail::send('emails.file_ready', ['file' => $fileModel], function ($message) use ($fileModel) {
+                $message->to($fileModel->email)
+                    ->subject('✅ Ваш файл готов к скачиванию — Dropx')
+                    ->from(config('mail.from.address'), config('mail.from.name'));
             });
         }
 
@@ -71,8 +72,12 @@ class FileController extends Controller
     public function show(string $uuid)
     {
         $file = File::where('uuid', $uuid)->firstOrFail();
-        $qrCode = QrCode::format('png')->size(250)->generate(url('/f/' . $uuid));
 
+        // Если файл просрочен даем 410
+        if ($file->expires_at->isPast()) {
+            abort(410);
+        }
+        $qrCode = QrCode::format('png')->size(250)->generate(url('/f/' . $uuid));
         return view('file.show', compact('file', 'qrCode'));
     }
 
@@ -83,26 +88,27 @@ class FileController extends Controller
         if ($file->expires_at->isPast()) {
             Storage::delete($file->path);
             $file->delete();
-            abort(404);
+            abort(410);
         }
 
         if ($file->max_downloads && $file->download_count >= $file->max_downloads) {
-            Storage::delete($file->path);
-            $file->delete();
-            abort(404);
+            return view('file.limit'); 
         }
 
         if ($file->password && !$request->session()->get('unlocked_' . $uuid)) {
             return view('file.password', compact('uuid'));
         }
 
-        $file->increment('download_count');
-
-        if ($file->max_downloads && $file->download_count >= $file->max_downloads) {
-            Storage::delete($file->path);
-            $file->delete();
+        if (!Storage::exists($file->path)) {
+            $file->delete(); // удаляем бюитую запись
+            abort(404); // Not Found
         }
 
+        //  Увеличиваем счётчик скачиваний
+        $file->increment('download_count');
+
+
+        //  Отдаем файл
         return response()->file(Storage::path($file->path), [
             'Content-Disposition' => 'attachment; filename="' . $file->filename . '"'
         ]);
@@ -118,12 +124,19 @@ class FileController extends Controller
             return redirect()->route('file.download', $uuid);
         }
 
-        return back()->withErrors(['password' => 'Invalid password']);
+        return back()->withErrors(['password' => 'Неверный пароль']);
     }
 
     public function qrcode(string $uuid)
     {
         $file = File::where('uuid', $uuid)->firstOrFail();
-        return response(QrCode::format('png')->size(300)->generate(url('/f/' . $uuid)))->header('Content-Type', 'image/png');
+
+        if ($file->expires_at->isPast()) {
+            abort(410);
+        }
+
+        return response(
+            QrCode::format('png')->size(300)->generate(url('/f/' . $uuid))
+        )->header('Content-Type', 'image/png');
     }
 }

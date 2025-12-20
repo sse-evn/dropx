@@ -11,3 +11,4 @@ Route::get('/f/{uuid}', [FileController::class, 'show'])->name('file.show');
 Route::get('/f/{uuid}/download', [FileController::class, 'download'])->name('file.download');
 Route::post('/f/{uuid}/password', [FileController::class, 'verifyPassword'])->name('file.password.verify');
 Route::get('/qr/{uuid}', [FileController::class, 'qrcode'])->name('file.qrcode');
+Route::view('/limit', 'file.limit')->name('file.limit');

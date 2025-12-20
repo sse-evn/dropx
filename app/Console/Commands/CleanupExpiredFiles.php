@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\File;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class CleanupExpiredFiles extends Command
 {
@@ -13,17 +14,18 @@ class CleanupExpiredFiles extends Command
 
     public function handle()
     {
-        $files = File::where('expires_at', '<=', now())
+        $expiredOrOverused = File::where('expires_at', '<=', now())
             ->orWhere(function ($query) {
                 $query->whereNotNull('max_downloads')
-                      ->whereColumn('download_count', '>=', 'max_downloads');
-            })->get();
+                      ->where('download_count', '>=', DB::raw('max_downloads'));
+            })
+            ->get();
 
-        foreach ($files as $file) {
+        foreach ($expiredOrOverused as $file) {
             Storage::delete($file->path);
             $file->delete();
         }
 
-        $this->info('Cleanup completed: ' . $files->count() . ' files removed.');
+        $this->info('Удалено файлов: ' . $expiredOrOverused->count());
     }
 }
