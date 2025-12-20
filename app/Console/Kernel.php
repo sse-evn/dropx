@@ -1,0 +1,1 @@
+$schedule->command('files:cleanup')->hourly();
